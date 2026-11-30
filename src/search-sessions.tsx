@@ -29,7 +29,8 @@ const KINDS: Record<string, string> = {
   auth: "Needs a password",
 };
 
-const tilde = (path: string, host?: string) => (host ? path : path.replace(homedir(), "~"));
+// Home folders on other machines too
+const tilde = (path: string) => path.replace(homedir(), "~").replace(/^\/(Users|home)\/[^/]+(?=\/|$)/, "~");
 const tabName = (tab: Tab) => tab.label ?? tab.title ?? tab.program ?? "Tab";
 
 function matches(filter: string, session: RexSession, tab: Tab) {
@@ -67,14 +68,15 @@ export default function Command() {
       <List.Item
         key={`${session.host ?? ""}:${tab.window_id}`}
         title={tabName(tab)}
-        subtitle={tab.msg ?? (tab.cwd ? tilde(tab.cwd, session.host) : undefined)}
-        icon={state ? { source: state.icon, tintColor: state.color } : Icon.Terminal}
+        subtitle={(tab.state === "blocked" ? status : undefined) ?? tab.msg ?? (tab.cwd ? tilde(tab.cwd) : undefined)}
+        icon={{
+          value: state ? { source: state.icon, tintColor: state.color } : Icon.Terminal,
+          tooltip: [status ?? "No status", tab.app ?? tab.program].filter(Boolean).join(" · "),
+        }}
         keywords={[session.label, session.host ?? "", tab.program ?? "", tab.app ?? "", tab.cwd ?? ""].filter(Boolean)}
-        accessories={[
-          ...(status && state ? [{ tag: { value: status, color: state.color } }] : []),
-          ...((tab.app ?? tab.program) ? [{ text: tab.app ?? tab.program }] : []),
-          ...(tab.updated_at && tab.state ? [{ date: new Date(tab.updated_at), tooltip: "Last status" }] : []),
-        ]}
+        accessories={
+          tab.updated_at && tab.state ? [{ date: new Date(tab.updated_at), tooltip: `${status} since` }] : []
+        }
         actions={
           <ActionPanel title={where}>
             <Action
