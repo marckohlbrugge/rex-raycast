@@ -37,7 +37,19 @@ export function rexApp() {
 }
 
 // On macOS ~/code is ~/Code, so these are matched without regard to case
-const DEFAULT_ROOTS = ["Code", "Projects", "Developer", "dev", "src", "repos", "git", "GitHub", "workspace"];
+// Documents/GitHub is where GitHub Desktop clones to
+const DEFAULT_ROOTS = [
+  "Code",
+  "Projects",
+  "Developer",
+  "dev",
+  "src",
+  "repos",
+  "git",
+  "GitHub",
+  "Documents/GitHub",
+  "workspace",
+];
 
 export function rexPath() {
   const found = CANDIDATES.find((p) => existsSync(p));
@@ -59,16 +71,27 @@ async function script(host: string | undefined, name: string, args: object, clie
 }
 
 // Folders as typed in the preferences, with ~ for home; the same names are used on other hosts
-export function roots() {
+function typedRoots() {
   const { projectFolders } = getPreferenceValues<Preferences>();
-  const typed = (projectFolders ?? "")
+  return (projectFolders ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+// The folders searched for projects, for telling the user where nothing was found
+export function searchedFolders() {
+  const typed = typedRoots();
+  return typed.length > 0 ? typed : DEFAULT_ROOTS.map((r) => `~/${r}`);
+}
+
+export function roots() {
+  const typed = typedRoots();
   if (typed.length > 0) return typed;
   // Spelled as on disk, as macOS finds ~/code for ~/Code too
+  const home = realpathSync.native(homedir());
   const found = DEFAULT_ROOTS.filter((r) => existsSync(join(homedir(), r))).map(
-    (r) => `~/${realpathSync.native(join(homedir(), r)).split("/").pop()}`,
+    (r) => `~${realpathSync.native(join(homedir(), r)).slice(home.length)}`,
   );
   return [...new Set(found)];
 }

@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, List, getPreferenceValues, openExtensionPref
 import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
 import { homedir } from "node:os";
 import { reveal } from "./reveal";
-import { allProjects, openProject, Project } from "./rex";
+import { allProjects, openProject, Project, searchedFolders } from "./rex";
 
 const key = (p: Project) => `${p.host ?? ""}:${p.path}`;
 
@@ -82,11 +82,16 @@ export default function Command() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search projects">
       <List.EmptyView
-        title="No projects found"
-        description="Projects are the git repos in your projects folders. Set them in the extension's preferences."
+        icon={Icon.Folder}
+        title={isLoading ? "Looking for projects…" : "No projects found"}
+        description={
+          isLoading
+            ? undefined
+            : `Projects are the git repos directly inside ${searchedFolders().join(", ")}. Choose your own folders in the preferences.`
+        }
         actions={
           <ActionPanel>
-            <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            <Action title="Choose Projects Folders" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel>
         }
       />

@@ -57,7 +57,7 @@
     {
       "name": "projectFolders",
       "title": "Projects Folders",
-      "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src and similar exist.",
+      "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist.",
       "type": "textfield",
       "required": false,
       "placeholder": "~/Code, ~/Projects"

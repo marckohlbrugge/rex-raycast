@@ -16,7 +16,7 @@ Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast, and 
 
 ## How it finds things
 
-- **Projects** are folders with a `.git` directory directly inside your projects folders. Git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub` and `~/workspace` exist.
+- **Projects** are folders with a `.git` directory directly inside your projects folders. Git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub`, `~/Documents/GitHub` and `~/workspace` exist. If none has a repo, the list says where it looked and links to the preference.
 - **A project's session** is the session named after the project, or else a session whose terminals are all inside the project's folder. New sessions are named after the folder.
 - **Other hosts**: projects on the machines in `rex hosts` are listed too, from the same folders on each machine. They open on that machine, shown in this Mac's Rex app.
 
