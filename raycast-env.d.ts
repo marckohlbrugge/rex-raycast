@@ -7,7 +7,14 @@
 
 /* eslint-disable @typescript-eslint/ban-types */
 
-type ExtensionPreferences = {}
+type ExtensionPreferences = {
+  /** Command - Typed into each new tab, such as claude or nvim. Leave empty for a plain shell. */
+  "command"?: string,
+  /** Projects Folders - Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src and similar exist. */
+  "projectFolders"?: string,
+  /** Other Hosts - Also list projects on the hosts in `rex hosts`, using the same folders there. */
+  "otherHosts": boolean
+}
 
 /** Preferences accessible in all the extension's commands */
 declare type Preferences = ExtensionPreferences

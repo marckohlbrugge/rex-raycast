@@ -2,18 +2,21 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rex",
   "title": "Rex",
-  "description": "Open a project in Rex: its session, made if needed, with a new Claude tab.",
+  "description": "Open your projects in Rex: switch to a project's session, or start one, with a new tab.",
   "icon": "command-icon.png",
   "author": "marc",
   "private": true,
-  "categories": ["Developer Tools"],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
   "license": "MIT",
   "commands": [
     {
       "name": "open-project",
-      "title": "Open Project",
+      "title": "Search Projects",
       "subtitle": "Rex",
-      "description": "Pick a project in ~/Code and start a Claude tab in its Rex session.",
+      "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
       "mode": "view"
     }
   ],
@@ -34,5 +37,32 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix"
-  }
+  },
+  "preferences": [
+    {
+      "name": "command",
+      "title": "Command",
+      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "claude"
+    },
+    {
+      "name": "projectFolders",
+      "title": "Projects Folders",
+      "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src and similar exist.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Code, ~/Projects"
+    },
+    {
+      "name": "otherHosts",
+      "title": "Other Hosts",
+      "label": "Include projects on other Rex hosts",
+      "description": "Also list projects on the hosts in `rex hosts`, using the same folders there.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ]
 }

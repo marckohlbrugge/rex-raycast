@@ -1,0 +1,174 @@
+import { environment, getPreferenceValues } from "@raycast/api";
+import { execFile } from "node:child_process";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+export type Session = { session_id: string; label: string; cwds: string[] };
+export type Project = {
+  path: string;
+  name: string;
+  host?: string;
+  session?: Session;
+  modified?: number;
+};
+
+// Where the Rex app keeps its CLI, which it also puts on the PATH of Rex terminals
+const CANDIDATES = [
+  join(
+    homedir(),
+    "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+  ),
+  "/opt/homebrew/bin/rex",
+  "/usr/local/bin/rex",
+  join(homedir(), ".local/bin/rex"),
+];
+
+const DEFAULT_ROOTS = [
+  "Code",
+  "code",
+  "Projects",
+  "projects",
+  "Developer",
+  "dev",
+  "src",
+  "repos",
+  "git",
+  "GitHub",
+  "workspace",
+];
+
+export function rexPath() {
+  const found = CANDIDATES.find((p) => existsSync(p));
+  if (!found) throw new Error("Couldn't find the rex command. Is Rex installed?");
+  return found;
+}
+
+export async function rex(host: string | undefined, args: string[]) {
+  const { stdout } = await promisify(execFile)(rexPath(), [...(host ? ["-S", host] : []), ...args], {
+    timeout: 20000,
+  });
+  return stdout;
+}
+
+async function script(host: string | undefined, name: string, args: object, client?: string) {
+  const path = join(environment.assetsPath, name);
+  const out = await rex(host, [...(client ? ["-C", client] : []), "do", path, "--args", JSON.stringify(args)]);
+  return JSON.parse(out);
+}
+
+// Folders as typed in the preferences, with ~ for home; the same names are used on other hosts
+export function roots() {
+  const { projectFolders } = getPreferenceValues<Preferences>();
+  const typed = (projectFolders ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (typed.length > 0) return typed;
+  // Spelled as on disk, as macOS finds ~/code for ~/Code too
+  const found = DEFAULT_ROOTS.filter((r) => existsSync(join(homedir(), r))).map(
+    (r) => `~/${realpathSync.native(join(homedir(), r)).split("/").pop()}`,
+  );
+  return [...new Set(found)];
+}
+
+function expand(path: string) {
+  return path.replace(/^~(?=$|\/)/, homedir());
+}
+
+// Git repos directly inside each folder. A worktree's .git is a file, so worktrees are left out.
+function scanLocal() {
+  const projects: Project[] = [];
+  for (const root of roots().map(expand)) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(root);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (name.startsWith(".")) continue;
+      try {
+        const git = statSync(join(root, name, ".git"));
+        if (git.isDirectory()) projects.push({ path: join(root, name), name, modified: git.mtimeMs });
+      } catch {
+        // not a repo
+      }
+    }
+  }
+  return projects.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
+}
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const inside = (cwd: string, dir: string) => cwd === dir || cwd.startsWith(dir + "/");
+
+// A session named after the project, or else one named after no project whose terminals are all in it
+function withSessions(projects: Project[], sessions: Session[]) {
+  const names = new Set(projects.map((p) => slug(p.name)));
+  return projects.map((project) => ({
+    ...project,
+    session:
+      sessions.find((s) => slug(s.label) === slug(project.name)) ??
+      sessions.find(
+        (s) => !names.has(slug(s.label)) && s.cwds.length > 0 && s.cwds.every((c) => inside(c, project.path)),
+      ),
+  }));
+}
+
+async function hostProjects(host?: string): Promise<Project[]> {
+  const listed = (await script(host, "list.lua", { roots: roots(), scan: Boolean(host) })) as {
+    sessions: Session[];
+    projects?: string[];
+  };
+  const projects = host
+    ? (listed.projects ?? []).map((path) => ({ path, name: path.split("/").pop() ?? path, host }))
+    : scanLocal();
+  return withSessions(projects, listed.sessions ?? []);
+}
+
+async function hosts() {
+  const { hosts } = JSON.parse(await rex(undefined, ["hosts", "check", "--json"])) as {
+    hosts?: { label: string; status: string }[];
+  };
+  return (hosts ?? []).filter((h) => h.status === "reachable").map((h) => h.label);
+}
+
+export async function allProjects() {
+  const { otherHosts } = getPreferenceValues<Preferences>();
+  // A host that is down, or can't be scanned, just adds nothing
+  const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
+  const lists = await Promise.allSettled([hostProjects(), ...remote.map((h) => hostProjects(h))]);
+  if (lists[0].status === "rejected") throw lists[0].reason;
+  return lists.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
+}
+
+type Client = { client_id: string; info?: { kind?: string; label?: string }; principal?: { transport?: string } };
+
+async function clients(host?: string) {
+  return (JSON.parse(await rex(host, ["client", "ls", "--json"])) as { clients: Client[] }).clients;
+}
+
+// The Rex app on this Mac, as the host knows it. It goes by the same label on every host.
+async function thisMacsApp(host?: string) {
+  const local = (await clients()).find((c) => c.info?.kind === "app" && c.principal?.transport === "unix");
+  if (!host || !local) return local?.client_id;
+  const label = local.info?.label;
+  return (await clients(host)).find((c) => c.info?.kind === "app" && label && c.info?.label === label)?.client_id;
+}
+
+export async function openProject(project: Project, options: { command?: string; tab: boolean }) {
+  const client = await thisMacsApp(project.host);
+  return (await script(
+    project.host,
+    "open.lua",
+    {
+      path: project.path,
+      label: project.name,
+      session_id: project.session?.session_id,
+      command: options.command,
+      tab: options.tab,
+    },
+    client,
+  )) as { session_id: string; switched: boolean; switch_error?: string };
+}

@@ -1,70 +1,36 @@
-import { Action, ActionPanel, Icon, List, closeMainWindow, open, showToast, Toast } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  List,
+  Toast,
+  closeMainWindow,
+  getPreferenceValues,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
+import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
-import { promisify } from "node:util";
+import { allProjects, openProject, Project } from "./rex";
 
-// The project logic lives in the Rex config (~/.config/rex/init.lua on each machine): project_list and
-// project_open. Projects come from this Mac and from every reachable host in `rex hosts`.
-const REX = `${homedir()}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`;
+const key = (p: Project) => `${p.host ?? ""}:${p.path}`;
 
-type Project = { path: string; name: string; title: string; open: boolean; host?: string };
-type Run = "claude" | "cursor" | "shell" | "session";
-type Client = { client_id: string; info?: { kind?: string; label?: string }; principal?: { transport?: string } };
-
-async function rex(host: string | undefined, ...args: string[]) {
-  const { stdout } = await promisify(execFile)(REX, [...(host ? ["-S", host] : []), ...args], { timeout: 15000 });
-  return stdout;
-}
-
-async function clients(host?: string) {
-  return (JSON.parse(await rex(host, "client", "ls", "--json")) as { clients: Client[] }).clients;
-}
-
-// The Rex app on this Mac, as the host knows it: it goes by the same label everywhere
-async function thisMacsApp(host?: string) {
-  const local = (await clients()).find((c) => c.info?.kind === "app" && c.principal?.transport === "unix");
-  if (!host) return local?.client_id;
-  const label = local?.info?.label;
-  return (await clients(host)).find((c) => c.info?.kind === "app" && label && c.info?.label === label)?.client_id;
-}
-
-async function hosts() {
-  const { hosts } = JSON.parse(await rex(undefined, "hosts", "check", "--json")) as {
-    hosts: { label: string; status: string }[];
-  };
-  return hosts.filter((h) => h.status === "reachable").map((h) => h.label);
-}
-
-async function listProjects(host?: string) {
-  const list = JSON.parse(await rex(host, "do", "project_list", "--json")) as Project[];
-  return list.map((p) => ({ ...p, host }));
-}
-
-async function allProjects() {
-  // A host that is down, or whose config lacks project_list, just adds nothing
-  const remote = await hosts().catch(() => [] as string[]);
-  const lists = await Promise.allSettled([listProjects(), ...remote.map((h) => listProjects(h))]);
-  if (lists[0].status === "rejected") throw lists[0].reason;
-  return lists.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
-}
-
-async function openProject(project: Project, run: Run) {
+async function open_(project: Project, options: { command?: string; tab: boolean }, done: () => void) {
   const where = project.host ? ` on ${project.host}` : "";
   const toast = await showToast({ style: Toast.Style.Animated, title: `Opening ${project.name}${where}` });
   try {
-    const client = await thisMacsApp(project.host);
-    await rex(
-      project.host,
-      ...(client ? ["-C", client] : []),
-      "do",
-      "project_open",
-      `project=${project.path}`,
-      `run=${run}`,
-    );
-    await open("/Applications/Rex.app");
-    await toast.hide();
-    await closeMainWindow({ clearRootSearch: true });
+    const result = await openProject(project, options);
+    done();
+    execFile("/usr/bin/open", ["-b", "com.superlogical.rex"]);
+    if (result.switched) {
+      await toast.hide();
+      await closeMainWindow({ clearRootSearch: true });
+    } else {
+      toast.style = Toast.Style.Success;
+      toast.title = `Opened ${project.name}${where}`;
+      toast.message = "Turn on Remote Control in Rex's settings to switch to it automatically.";
+    }
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = `Couldn't open ${project.name}${where}`;
@@ -73,50 +39,86 @@ async function openProject(project: Project, run: Run) {
 }
 
 export default function Command() {
-  const { data, isLoading } = useCachedPromise(allProjects, [], {
-    failureToastOptions: { title: "Couldn't list projects", message: "Is Rex running?" },
+  const { command } = getPreferenceValues<Preferences>();
+  const { data, isLoading, revalidate } = useCachedPromise(allProjects, [], {
+    failureToastOptions: { title: "Couldn't list projects" },
   });
+  const { data: sorted, visitItem } = useFrecencySorting(data, { key });
+  const run = command?.trim() || undefined;
 
-  return (
-    <List isLoading={isLoading} searchBarPlaceholder="Filter projects">
-      {data?.map((project) => (
-        <List.Item
-          key={`${project.host ?? ""}:${project.path}`}
-          title={project.title}
-          subtitle={project.path.replace(homedir(), "~")}
-          icon={project.host ? Icon.Network : Icon.Folder}
-          keywords={[project.name, project.path.split("/").pop() ?? "", ...(project.host ? [project.host] : [])]}
-          accessories={[
-            ...(project.open ? [{ tag: "open" }] : []),
-            ...(project.host ? [{ text: project.host, icon: Icon.Network }] : []),
-          ]}
-          actions={
-            <ActionPanel>
-              <Action title="New Claude Tab" icon={Icon.SpeechBubble} onAction={() => openProject(project, "claude")} />
-              <Action
-                title="Go to Session"
-                icon={Icon.AppWindow}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={() => openProject(project, "session")}
-              />
-              <Action
-                title="New Cursor Agent Tab"
-                icon={Icon.Code}
-                shortcut={{ modifiers: ["cmd"], key: "u" }}
-                onAction={() => openProject(project, "cursor")}
-              />
+  const item = (project: Project) => {
+    const done = () => {
+      visitItem(project);
+      revalidate();
+    };
+    const newTab = (
+      <Action
+        title={run ? `New Tab with ${run}` : "New Tab"}
+        icon={Icon.Plus}
+        onAction={() => open_(project, { command: run, tab: true }, done)}
+      />
+    );
+    const goTo = (
+      <Action
+        title="Go to Session"
+        icon={Icon.AppWindow}
+        shortcut={{ modifiers: ["cmd"], key: "return" }}
+        onAction={() => open_(project, { tab: false }, done)}
+      />
+    );
+    return (
+      <List.Item
+        key={key(project)}
+        title={project.name}
+        subtitle={project.host ? project.path : project.path.replace(homedir(), "~")}
+        icon={Icon.Folder}
+        keywords={project.host ? [project.host] : []}
+        accessories={[
+          ...(project.session ? [{ tag: project.session.label, tooltip: "Rex session" }] : []),
+          ...(project.host ? [{ text: project.host, icon: Icon.Network, tooltip: "Rex host" }] : []),
+        ]}
+        actions={
+          <ActionPanel>
+            {newTab}
+            {goTo}
+            {run && (
               <Action
                 title="New Shell Tab"
                 icon={Icon.Terminal}
                 shortcut={{ modifiers: ["cmd"], key: "t" }}
-                onAction={() => openProject(project, "shell")}
+                onAction={() => open_(project, { tab: true }, done)}
               />
-              {!project.host && <Action.ShowInFinder path={project.path} />}
-              <Action.CopyToClipboard title="Copy Path" content={project.path} />
-            </ActionPanel>
-          }
-        />
-      ))}
+            )}
+            {!project.host && <Action.ShowInFinder path={project.path} />}
+            <Action.CopyToClipboard title="Copy Path" content={project.path} />
+            <Action
+              title="Configure Extension"
+              icon={Icon.Gear}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+              onAction={openExtensionPreferences}
+            />
+          </ActionPanel>
+        }
+      />
+    );
+  };
+
+  const withSession = sorted.filter((p) => p.session);
+  const rest = sorted.filter((p) => !p.session);
+
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder="Search projects">
+      <List.EmptyView
+        title="No projects found"
+        description="Projects are the git repos in your projects folders. Set them in the extension's preferences."
+        actions={
+          <ActionPanel>
+            <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          </ActionPanel>
+        }
+      />
+      <List.Section title="Open in Rex">{withSession.map(item)}</List.Section>
+      <List.Section title="Projects">{rest.map(item)}</List.Section>
     </List>
   );
 }
