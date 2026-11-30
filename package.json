@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rex",
   "title": "Rex",
-  "description": "Open your projects in Rex: switch to a project's session, or start one, with a new tab.",
+  "description": "Open projects in Rex and jump to any session or tab, with what each agent is doing.",
   "icon": "command-icon.png",
   "author": "marc",
   "private": true,
@@ -17,6 +17,13 @@
       "title": "Search Projects",
       "subtitle": "Rex",
       "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
+      "mode": "view"
+    },
+    {
+      "name": "search-sessions",
+      "title": "Search Sessions",
+      "subtitle": "Rex",
+      "description": "Find a tab in any Rex session, on this Mac or another host, filtered by status such as Needs you or Working.",
       "mode": "view"
     }
   ],

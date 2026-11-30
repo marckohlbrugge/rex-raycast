@@ -1,12 +1,18 @@
 # Rex
 
-Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast.
+Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast, and jump to any tab in any session.
 
 **Search Projects** lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.
 
 - **New Tab** (↵) opens a tab in the project and types your command into it, such as `claude` or `nvim`.
 - **Go to Session** (⌘↵) switches to the session without a new tab.
 - **New Shell Tab** (⌘T) opens a plain shell, when a command is set.
+
+**Search Sessions** lists every tab in every session, on this Mac and on your other Rex hosts, with what its program is doing: Needs you, Working, Done or Error, as programs such as Claude Code report it to Rex. Filter by status or machine from the dropdown; the list refreshes while it is open.
+
+- **Go to Tab** (↵) switches Rex to the tab.
+- **New Tab** (⌘N) opens a tab in the same session and folder, with your command.
+- **Close Tab** (⌃X) closes it, after asking.
 
 ## How it finds things
 
@@ -16,4 +22,4 @@ Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast.
 
 ## Setup
 
-Rex must be running. To switch the Rex app to the project automatically, turn on **Remote Control** in Rex's Settings › General. Without it the tab still opens, and the extension brings Rex to the front.
+Nothing to configure in Rex: the extension brings its own scripts and runs them with `rex do`. Rex must be running. To switch the Rex app to the project automatically, turn on **Remote Control** in Rex's Settings › General. Without it the tab still opens, and the extension brings Rex to the front.

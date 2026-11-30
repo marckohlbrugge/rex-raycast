@@ -1,41 +1,14 @@
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  List,
-  Toast,
-  closeMainWindow,
-  getPreferenceValues,
-  openExtensionPreferences,
-  showToast,
-} from "@raycast/api";
+import { Action, ActionPanel, Icon, List, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
-import { execFile } from "node:child_process";
 import { homedir } from "node:os";
+import { reveal } from "./reveal";
 import { allProjects, openProject, Project } from "./rex";
 
 const key = (p: Project) => `${p.host ?? ""}:${p.path}`;
 
-async function open_(project: Project, options: { command?: string; tab: boolean }, done: () => void) {
-  const where = project.host ? ` on ${project.host}` : "";
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Opening ${project.name}${where}` });
-  try {
-    const result = await openProject(project, options);
-    done();
-    execFile("/usr/bin/open", ["-b", "com.superlogical.rex"]);
-    if (result.switched) {
-      await toast.hide();
-      await closeMainWindow({ clearRootSearch: true });
-    } else {
-      toast.style = Toast.Style.Success;
-      toast.title = `Opened ${project.name}${where}`;
-      toast.message = "Turn on Remote Control in Rex's settings to switch to it automatically.";
-    }
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = `Couldn't open ${project.name}${where}`;
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
+function open_(project: Project, options: { command?: string; tab: boolean }, done: () => void) {
+  const name = project.host ? `${project.name} on ${project.host}` : project.name;
+  return reveal(name, () => openProject(project, options), done);
 }
 
 export default function Command() {

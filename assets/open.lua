@@ -6,6 +6,7 @@
 --   session_id  the project's session, if it has one
 --   command     typed into the new tab's shell, if set
 --   tab         false to only switch to the session, when it exists
+--   window_id   a tab to switch to, instead of opening one
 
 local SHELL = "com.superlogical.terminal.shell"
 local a = rex.args
@@ -16,10 +17,12 @@ local function call(method, args)
   return result
 end
 
-local session_id, window_id = a.session_id, nil
+local session_id, window_id = a.session_id, a.window_id
 -- A script may only call into the sessions it is attached to
 if session_id then rex.session.attach{ session_id = session_id } end
-if session_id == nil or a.tab ~= false then
+if window_id then
+  call("session.focus_window", { session_id = session_id, window_id = window_id })
+elseif session_id == nil or a.tab ~= false then
   local options = { cwd = a.path }
   if type(a.command) == "string" and a.command:find("%S") then options.initial_input = a.command .. "\r" end
   local layout = { block = { flavor = SHELL, options = options } }

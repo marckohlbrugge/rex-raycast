@@ -172,3 +172,61 @@ export async function openProject(project: Project, options: { command?: string;
     client,
   )) as { session_id: string; switched: boolean; switch_error?: string };
 }
+
+export type State = "blocked" | "error" | "working" | "done";
+export type Tab = {
+  window_id: string;
+  label?: string;
+  title?: string;
+  cwd?: string;
+  program?: string;
+  state?: State;
+  kind?: string;
+  app?: string;
+  msg?: string;
+  updated_at?: string;
+  active: boolean;
+  panes: number;
+};
+export type RexSession = { session_id: string; label: string; host?: string; tabs: Tab[] };
+
+async function hostSessions(host?: string): Promise<RexSession[]> {
+  const sessions = (await script(host, "sessions.lua", {})) as RexSession[];
+  return sessions.map((s) => ({ ...s, host, tabs: s.tabs ?? [] }));
+}
+
+export async function allSessions() {
+  const { otherHosts } = getPreferenceValues<Preferences>();
+  const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
+  const lists = await Promise.allSettled([hostSessions(), ...remote.map((h) => hostSessions(h))]);
+  if (lists[0].status === "rejected") throw lists[0].reason;
+  return lists.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
+}
+
+type Opened = { session_id: string; switched: boolean; switch_error?: string };
+
+export async function goToTab(session: RexSession, tab: Tab) {
+  const client = await thisMacsApp(session.host);
+  return (await script(
+    session.host,
+    "open.lua",
+    { session_id: session.session_id, window_id: tab.window_id },
+    client,
+  )) as Opened;
+}
+
+export async function newTabIn(session: RexSession, path: string | undefined, command?: string) {
+  const client = await thisMacsApp(session.host);
+  return (await script(session.host, "open.lua", { session_id: session.session_id, path, command }, client)) as Opened;
+}
+
+export async function closeTab(session: RexSession, tab: Tab) {
+  await rex(session.host, [
+    "api",
+    "call",
+    "-s",
+    session.session_id,
+    "session.close_window",
+    JSON.stringify({ window_id: tab.window_id }),
+  ]);
+}

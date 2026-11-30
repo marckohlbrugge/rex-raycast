@@ -22,10 +22,14 @@ declare type Preferences = ExtensionPreferences
 declare namespace Preferences {
   /** Preferences accessible in the `open-project` command */
   export type OpenProject = ExtensionPreferences & {}
+  /** Preferences accessible in the `search-sessions` command */
+  export type SearchSessions = ExtensionPreferences & {}
 }
 
 declare namespace Arguments {
   /** Arguments passed to the `open-project` command */
   export type OpenProject = {}
+  /** Arguments passed to the `search-sessions` command */
+  export type SearchSessions = {}
 }
 
