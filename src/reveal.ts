@@ -1,5 +1,6 @@
 import { closeMainWindow, open, showToast, Toast } from "@raycast/api";
 import { execFile } from "node:child_process";
+import { rexApp } from "./rex";
 
 const REMOTE_CONTROL =
   "https://www.superlogical.com/rex/docs/reference/mac-settings#setting-client-info-remote-control";
@@ -10,7 +11,8 @@ export async function reveal(name: string, action: () => Promise<{ switched: boo
   try {
     const result = await action();
     done?.();
-    execFile("/usr/bin/open", ["-b", "com.superlogical.rex"]);
+    const app = rexApp();
+    execFile("/usr/bin/open", app ? [app] : ["-b", "com.superlogical.rex"]);
     if (result.switched) {
       await toast.hide();
       await closeMainWindow({ clearRootSearch: true });

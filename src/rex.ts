@@ -14,30 +14,30 @@ export type Project = {
   modified?: number;
 };
 
-// Where the Rex app keeps its CLI, which it also puts on the PATH of Rex terminals
+// The Rex app, under the names its releases have used
+const APPS = ["/Applications", join(homedir(), "Applications")].flatMap((dir) =>
+  ["Rex.app", "Rex Beta.app"].map((app) => join(dir, app)),
+);
+
+// The CLI: the server Rex installs (also on the PATH of Rex terminals as REX_BIN_DIR), the copy
+// inside the app, or one installed by hand
 const CANDIDATES = [
   join(
     homedir(),
     "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
   ),
+  ...APPS.map((app) => join(app, "Contents/Helpers/Rex Server.rex/Contents/MacOS/rex")),
   "/opt/homebrew/bin/rex",
   "/usr/local/bin/rex",
   join(homedir(), ".local/bin/rex"),
 ];
 
-const DEFAULT_ROOTS = [
-  "Code",
-  "code",
-  "Projects",
-  "projects",
-  "Developer",
-  "dev",
-  "src",
-  "repos",
-  "git",
-  "GitHub",
-  "workspace",
-];
+export function rexApp() {
+  return APPS.find((app) => existsSync(app));
+}
+
+// On macOS ~/code is ~/Code, so these are matched without regard to case
+const DEFAULT_ROOTS = ["Code", "Projects", "Developer", "dev", "src", "repos", "git", "GitHub", "workspace"];
 
 export function rexPath() {
   const found = CANDIDATES.find((p) => existsSync(p));
