@@ -1,6 +1,6 @@
 import { environment, getPreferenceValues } from "@raycast/api";
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -96,6 +96,11 @@ export function roots() {
   return [...new Set(found)];
 }
 
+// Home folders shown as ~, on other machines too
+export function tilde(path: string) {
+  return path.replace(homedir(), "~").replace(/^\/(Users|home)\/[^/]+(?=\/|$)/, "~");
+}
+
 function expand(path: string) {
   return path.replace(/^~(?=$|\/)/, homedir());
 }
@@ -157,7 +162,19 @@ async function hosts() {
   return (hosts ?? []).filter((h) => h.status === "reachable").map((h) => h.label);
 }
 
+// For Store screenshots: under `ray develop`, demo.json in the support folder replaces real data
+function demo<T>(key: "projects" | "sessions"): T | undefined {
+  if (!environment.isDevelopment) return;
+  try {
+    return JSON.parse(readFileSync(join(environment.supportPath, "demo.json"), "utf8"))[key];
+  } catch {
+    return;
+  }
+}
+
 export async function allProjects() {
+  const sample = demo<Project[]>("projects");
+  if (sample) return sample;
   const { otherHosts } = getPreferenceValues<Preferences>();
   // A host that is down, or can't be scanned, just adds nothing
   const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
@@ -219,6 +236,8 @@ async function hostSessions(host?: string): Promise<RexSession[]> {
 }
 
 export async function allSessions() {
+  const sample = demo<RexSession[]>("sessions");
+  if (sample) return sample;
   const { otherHosts } = getPreferenceValues<Preferences>();
   const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
   const lists = await Promise.allSettled([hostSessions(), ...remote.map((h) => hostSessions(h))]);

@@ -1,8 +1,7 @@
 import { Action, ActionPanel, Icon, List, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
-import { homedir } from "node:os";
 import { reveal } from "./reveal";
-import { allProjects, openProject, Project, searchedFolders } from "./rex";
+import { allProjects, openProject, Project, searchedFolders, tilde } from "./rex";
 
 const key = (p: Project) => `${p.host ?? ""}:${p.path}`;
 
@@ -43,7 +42,7 @@ export default function Command() {
       <List.Item
         key={key(project)}
         title={project.name}
-        subtitle={project.host ? project.path : project.path.replace(homedir(), "~")}
+        subtitle={tilde(project.path)}
         icon={Icon.Folder}
         keywords={project.host ? [project.host] : []}
         accessories={[

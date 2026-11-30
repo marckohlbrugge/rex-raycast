@@ -4,8 +4,10 @@
   "title": "Rex",
   "description": "Open projects in Rex and jump to any session or tab, with what each agent is doing.",
   "icon": "command-icon.png",
-  "author": "marc",
-  "private": true,
+  "author": "marckohlbrugge",
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Developer Tools",
     "Productivity"
@@ -27,24 +29,6 @@
       "mode": "view"
     }
   ],
-  "dependencies": {
-    "@raycast/api": "^1.85.0",
-    "@raycast/utils": "^1.18.0"
-  },
-  "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.5.4"
-  },
-  "scripts": {
-    "build": "ray build",
-    "dev": "ray develop",
-    "lint": "ray lint",
-    "fix-lint": "ray lint --fix"
-  },
   "preferences": [
     {
       "name": "command",
@@ -71,5 +55,24 @@
       "required": false,
       "default": true
     }
-  ]
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
 }

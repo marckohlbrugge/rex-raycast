@@ -10,7 +10,7 @@
 type ExtensionPreferences = {
   /** Command - Typed into each new tab, such as claude or nvim. Leave empty for a plain shell. */
   "command"?: string,
-  /** Projects Folders - Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src and similar exist. */
+  /** Projects Folders - Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist. */
   "projectFolders"?: string,
   /** Other Hosts - Also list projects on the hosts in `rex hosts`, using the same folders there. */
   "otherHosts": boolean

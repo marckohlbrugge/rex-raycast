@@ -9,12 +9,12 @@ import {
   confirmAlert,
   getPreferenceValues,
   showToast,
+  Keyboard,
 } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
-import { homedir } from "node:os";
 import { useEffect } from "react";
 import { reveal } from "./reveal";
-import { allSessions, closeTab, goToTab, newTabIn, RexSession, State, Tab } from "./rex";
+import { allSessions, closeTab, goToTab, newTabIn, RexSession, State, Tab, tilde } from "./rex";
 
 const STATES: Record<State, { title: string; icon: Icon; color: Color }> = {
   blocked: { title: "Needs you", icon: Icon.ExclamationMark, color: Color.Orange },
@@ -29,8 +29,6 @@ const KINDS: Record<string, string> = {
   auth: "Needs a password",
 };
 
-// Home folders on other machines too
-const tilde = (path: string) => path.replace(homedir(), "~").replace(/^\/(Users|home)\/[^/]+(?=\/|$)/, "~");
 const tabName = (tab: Tab) => tab.label ?? tab.title ?? tab.program ?? "Tab";
 
 function matches(filter: string, session: RexSession, tab: Tab) {
@@ -87,7 +85,7 @@ export default function Command() {
             <Action
               title={run ? `New Tab with ${run}` : "New Tab in Session"}
               icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd"], key: "n" }}
+              shortcut={Keyboard.Shortcut.Common.New}
               onAction={() => reveal(where, () => newTabIn(session, tab.cwd, run), revalidate)}
             />
             <Action
@@ -118,7 +116,7 @@ export default function Command() {
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={revalidate}
             />
           </ActionPanel>
