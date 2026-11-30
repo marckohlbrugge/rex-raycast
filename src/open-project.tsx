@@ -46,7 +46,10 @@ export default function Command() {
         icon={Icon.Folder}
         keywords={project.host ? [project.host] : []}
         accessories={[
-          ...(project.session ? [{ tag: project.session.label, tooltip: "Rex session" }] : []),
+          // The session's name, when it isn't just the project's
+          ...(project.session && project.session.label.toLowerCase() !== project.name.toLowerCase()
+            ? [{ tag: project.session.label, tooltip: "Rex session" }]
+            : []),
           ...(project.host ? [{ text: project.host, icon: Icon.Network, tooltip: "Rex host" }] : []),
         ]}
         actions={
